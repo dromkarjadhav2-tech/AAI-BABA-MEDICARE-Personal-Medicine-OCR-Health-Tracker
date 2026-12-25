@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>AAI-BABA MEDICARE CRM v4 — 12-Hr IST Voice Alarm</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #eef5f6;
+      --surface: #ffffff;
+      --surface-2: #e6f4f1;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --primary: #0f766e;
+      --blue: #0284c7;
+      --indigo: #4f46e5;
+      --green: #16a34a;
+      --orange: #d97706;
+      --red: #dc2626;
+      --grey: #64748b;
+      --shadow: 0 6px 22px rgba(15, 23, 42, 0.07);
+      --radius: 18px;
+    }
+    body.dark {
+      --bg: #0b1220; --surface: #131e32; --surface-2: #1c2c44;
+      --text: #f1f5f9; --muted: #94a3b8; --border: #2a3b57;
+      --shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif;
+      background: var(--bg); color: var(--text);
+      font-size: 16px; line-height: 1.5; padding-bottom: 88px;
+    }
+    header {
+      position: sticky; top: 0; z-index: 40;
+      background: linear-gradient(135deg, #0f766e 0%, #0284c7 65%, #1d4ed8 100%);
+      color: #fff; padding: 14px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      box-shadow: 0 6px 20px rgba(15, 118, 110, 0.28);
+    }
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .brand-icon {
+      width: 42px; height: 42px; border-radius: 12px;
+      background: rgba(255,255,255,0.22);
+      display: flex; align-items: center; justify-content: center; font-size: 22px;
+    }
+    .brand h1 { font-size: 17px; font-weight: 800; }
+    .brand p { font-size: 12px; opacity: 0.92; }
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+    .chip-btn {
+      background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.38);
+      color: #fff; padding: 7px 10px; border-radius: 10px; font-size: 13px;
+      font-weight: 700; cursor: pointer;
+    }
+    #installBtn { background: #fde047; color: #0f172a; border: none; display: none; }
+
+    .container { max-width: 1160px; margin: 0 auto; padding: 16px; }
+    .top-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 12px; }
+    .tab-pill {
+      white-space: nowrap; padding: 10px 14px; border-radius: 13px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+    .tab-pill.active {
+      background: linear-gradient(135deg, #0f766e, #0284c7); color: #fff; border-color: transparent;
+    }
+    .section { display: none; }
+    .section.active { display: block; }
+
+    .grid { display: grid; gap: 14px; }
+    .grid-2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    .grid-4 { grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); margin-bottom: 14px;
+    }
+    .crm-hero { background: linear-gradient(135deg, #0f766e 0%, #0e7490 100%); color: #fff; border: none; }
+    .crm-hero .item-meta { color: rgba(255,255,255,0.9); }
+    .card h2 { font-size: 18px; font-weight: 800; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+    .card h3 { font-size: 15px; font-weight: 700; margin-bottom: 8px; color: var(--muted); }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .kpi-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 12px 14px; box-shadow: var(--shadow); border-left: 5px solid var(--primary);
+    }
+    .kpi-card.blue { border-left-color: var(--blue); }
+    .kpi-card.green { border-left-color: var(--green); }
+    .kpi-card.orange { border-left-color: var(--orange); }
+    .kpi-val { font-size: 22px; font-weight: 800; }
+    .kpi-lbl { font-size: 12px; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+
+    .stat-box {
+      background: var(--surface-2); border-radius: 12px; padding: 10px;
+      text-align: center; border: 1px solid var(--border);
+    }
+    .stat-num { font-size: 20px; font-weight: 800; }
+    .stat-lbl { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .c-green { color: var(--green); } .c-orange { color: var(--orange); }
+    .c-red { color: var(--red); } .c-blue { color: var(--blue); }
+
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; color: #fff; }
+    .bg-green { background: var(--green); } .bg-orange { background: var(--orange); }
+    .bg-red { background: var(--red); } .bg-blue { background: var(--blue); }
+    .bg-grey { background: var(--grey); } .bg-teal { background: var(--primary); } .bg-indigo { background: var(--indigo); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 10px 14px; border-radius: 12px; border: none; font-size: 14px;
+      font-weight: 700; cursor: pointer;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-blue { background: var(--blue); color: #fff; }
+    .btn-indigo { background: var(--indigo); color: #fff; }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-orange { background: var(--orange); color: #fff; }
+    .btn-red { background: var(--red); color: #fff; }
+    .btn-outline { background: transparent; color: var(--text); border: 1.5px solid var(--border); }
+    .btn-sm { padding: 7px 11px; font-size: 13px; border-radius: 9px; }
+
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 10px; }
+    label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 4px; color: var(--muted); }
+    input, select, textarea {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1.5px solid var(--border); background: var(--bg); color: var(--text); font-size: 15px;
+    }
+    textarea { min-height: 110px; resize: vertical; }
+    .time-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--surface-2); border: 1px solid var(--primary); color: var(--text);
+      padding: 5px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; margin: 4px 4px 0 0;
+    }
+    .time-chip button { background: none; border: none; color: var(--red); font-weight: 900; cursor: pointer; }
+
+    .item-row {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 12px; border: 1px solid var(--border);
+      border-radius: 13px; margin-bottom: 10px; background: var(--bg);
+    }
+    .item-meta { font-size: 13px; color: var(--muted); }
+    .progress-bar { width: 100%; height: 10px; background: var(--border); border-radius: 999px; overflow: hidden; margin-top: 8px; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, #16a34a, #14b8a6); }
+    .banner-note {
+      background: #fffbeb; color: #78350f; border: 1px solid #fde68a;
+      padding: 11px 13px; border-radius: 12px; font-size: 13px; margin-bottom: 12px;
+    }
+    body.dark .banner-note { background: #3b2f0b; color: #fef08a; border-color: #a16207; }
+
+    .scan-box {
+      border: 2px dashed var(--primary); background: var(--surface-2);
+      border-radius: 14px; padding: 18px; text-align: center; margin-bottom: 12px;
+    }
+    #scanPreviewImg { max-width: 100%; max-height: 250px; border-radius: 10px; margin-top: 10px; display: none; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { background: var(--surface-2); font-weight: 700; }
+    .table-wrap { overflow-x: auto; }
+
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
+      background: var(--surface); border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(5, 1fr); padding: 7px 4px;
+    }
+    .bnav-btn {
+      background: none; border: none; color: var(--muted); font-size: 11px;
+      font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer;
+    }
+    .bnav-btn span.ico { font-size: 20px; }
+    .bnav-btn.active { color: var(--primary); }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.9); z-index: 200;
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: var(--surface); color: var(--text); width: 100%; max-width: 480px;
+      border-radius: 24px; padding: 24px 20px; text-align: center;
+      border: 3px solid var(--red); box-shadow: 0 0 40px rgba(220,38,38,0.5);
+    }
+    .toast {
+      position: fixed; top: 76px; right: 16px; z-index: 250;
+      background: #0f172a; color: #fff; padding: 11px 16px; border-radius: 12px;
+      font-size: 14px; font-weight: 700; display: none;
+    }
+    @media print {
+      header, .top-tabs, .bottom-nav, .no-print { display: none !important; }
+      body { padding-bottom: 0; background: #fff; color: #000; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-icon">🏥</div>
+      <div>
+        <h1>AAI-BABA MEDICARE CRM v4</h1>
+        <p>12-Hr IST (AM/PM) • Loud Voice Alarm • OCR</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button id="installBtn" class="chip-btn" onclick="installPWA()">📲 Install</button>
+      <button class="chip-btn" onclick="toggleTheme()">🌓</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="top-tabs no-print">
+      <button class="tab-pill active" onclick="showTab('dashboard')">📊 CRM</button>
+      <button class="tab-pill" onclick="showTab('medicines')">💊 Medicines (12-Hr)</button>
+      <button class="tab-pill" onclick="showTab('alarm')">🔊 Voice Alarm & Awake</button>
+      <button class="tab-pill" onclick="showTab('scanner')">📷 Scan Rx / Report</button>
+      <button class="tab-pill" onclick="showTab('health')">🧪 Test Columns</button>
+      <button class="tab-pill" onclick="showTab('docs')">📝 Notes & Docs</button>
+      <button class="tab-pill" onclick="showTab('vitals')">❤️ BP & Sugar</button>
+      <button class="tab-pill" onclick="showTab('father')">👨 Father</button>
+      <button class="tab-pill" onclick="showTab('mother')">👩 Mother</button>
+      <button class="tab-pill" onclick="showTab('reports')">📤 Share</button>
+      <button class="tab-pill" onclick="showTab('backup')">💾 Backup</button>
+    </div>
+
+    <!-- DASHBOARD -->
+    <section id="sec-dashboard" class="section active">
+      <div class="card crm-hero">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
+          <div>
+            <h2 style="color:#fff;margin-bottom:2px;">🕒 <span id="liveIstClock">--:-- -- IST</span></h2>
+            <p class="item-meta" id="todayLabel"></p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="wakeLockBtn" class="btn btn-sm" style="background:#fde047;color:#0f172a;" onclick="toggleWakeLock()">☀️ Keep Screen On</button>
+            <button class="btn btn-red btn-sm" onclick="triggerLoudVoiceAlarm('father','औषध','1 tablet')">🔊 Test Baba</button>
+            <button class="btn btn-orange btn-sm" onclick="triggerLoudVoiceAlarm('mother','औषध','1 tablet')">🔊 Test Aai</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi-row" id="crmKpiRow"></div>
+      <div class="grid grid-2" id="dashboardParentCards"></div>
+
+      <div class="card">
+        <h2>⏰ आजच्या औषधांचे वेळापत्रक (12-Hour IST AM/PM)</h2>
+        <div class="banner-note">
+          <strong>स्क्रीन बंद असताना अलार्म हवा असेल तर:</strong> प्रत्येक औषधापुढील <strong>📅 Phone Alarm (.ics)</strong> बटण दाबा. त्यामुळे ते तुमच्या टॅब्लेट/फोनच्या मूळ Calendar/Clock मध्ये सेव्ह होईल आणि स्क्रीन बंद असली तरी रोज वेळेवर नक्की वाजेल.
+        </div>
+        <div id="todayTimeline"></div>
+      </div>
+    </section>
+
+    <!-- MEDICINES (12-HOUR AM/PM PICKER) -->
+    <section id="sec-medicines" class="section">
+      <div class="card">
+        <h2>➕ नवीन औषध जोडा (12-Hour AM / PM वेळ)</h2>
+        <form id="medForm" onsubmit="saveMedicine(event)">
+          <div class="form-grid">
+            <div><label>कोणासाठी? *</label><select id="mPatient"><option value="father">Father (बाबा)</option><option value="mother">Mother (आई)</option></select></div>
+            <div><label>औषधाचे नाव *</label><input id="mName" required placeholder="उदा. Glycomet GP 1" /></div>
+            <div><label>प्रकार</label><select id="mCategory"><option>Tablet</option><option>Capsule</option><option>Syrup</option><option>Drops</option><option>Injection</option><option>Inhaler</option><option>Other</option></select></div>
+            <div><label>डोस / प्रमाण *</label><input id="mDosage" required placeholder="उदा. 1 गोळी" /></div>
+            <div><label>जेवणाची सूचना</label><select id="mFood"><option>नाश्त्यानंतर (After Breakfast)</option><option>नाश्त्यापूर्वी (Before Breakfast)</option><option>दुपारच्या जेवणानंतर (After Lunch)</option><option>रात्रीच्या जेवणानंतर (After Dinner)</option><option>रात्री झोपण्यापूर्वी (Before Bedtime)</option><option>जेवणासोबत (With Food)</option></select></div>
+            <div><label>सध्याचा स्टॉक</label><input id="mStock" type="number" min="0" value="30" /></div>
+          </div>
+
+          <div class="card" style="background:var(--surface-2);margin-top:12px;">
+            <h3>🕒 वेळ निवडा (12-Hour IST AM/PM) — एकापेक्षा जास्त वेळा जोडू शकता</h3>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
+              <div style="width:90px;">
+                <label>तास (Hour)</label>
+                <select id="tHour">
+                  <option>1</option><option>2</option><option>3</option><option>4</option>
+                  <option>5</option><option>6</option><option>7</option><option selected>8</option>
+                  <option>9</option><option>10</option><option>11</option><option>12</option>
+                </select>
+              </div>
+              <div style="width:95px;">
+                <label>मिनिटे (Min)</label>
+                <select id="tMin">
+                  <option value="00">00</option><option value="05">05</option><option value="10">10</option>
+                  <option value="15">15</option><option value="20">20</option><option value="25">25</option>
+                  <option value="30">30</option><option value="35">35</option><option value="40">40</option>
+                  <option value="45">45</option><option value="50">50</option><option value="55">55</option>
+                </select>
+              </div>
+              <div style="width:95px;">
+                <label>AM / PM</label>
+                <select id="tAmPm"><option value="AM">AM (सकाळी)</option><option value="PM">PM (दुपारी/रात्री)</option></select>
+              </div>
+              <button type="button" class="btn btn-blue" onclick="addSelected12HrTime()">➕ वेळ जोडा</button>
+            </div>
+            <div id="selectedTimesContainer" style="margin-top:10px;"></div>
+          </div>
+
+          <button class="btn btn-primary" type="submit">💾 औषध व अलार्म सेव्ह करा</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>📦 सर्व औषधांची यादी व Phone Alarm (.ics)</h2>
+        <div class="table-wrap" id="monthlyPlannerTable"></div>
+      </div>
+    </section>
+
+    <!-- LOUD VOICE ALARM & WAKE LOCK -->
+    <section id="sec-alarm" class="section">
+      <div class="card">
+        <h2>🔊 Loud AI Voice Alarm & Screen-Awake कंट्रोल</h2>
+        <div class="banner-note">
+          <strong>महत्त्वाची माहिती:</strong> Chrome मधील वेब ॲप फोनची स्क्रीन बंद झाल्यावर Android सिस्टीमकडून थांबवले जाते. त्यामुळे:
+          <ul style="margin-left:18px;margin-top:6px;">
+            <li><strong>पर्याय १ (ॲपमध्येच अलार्म):</strong> टॅब्लेट/फोन चार्जिंगवर ठेवून खालील <strong>Keep Screen On</strong> चालू ठेवा — अलार्म ५ वेळा मोठ्याने मराठी/इंग्लिशमध्ये बोलेल आणि व्हायब्रेट होईल.</li>
+            <li><strong>पर्याय २ (स्क्रीन बंद असतानाही १००% अलार्म):</strong> <strong>Medicines</strong> किंवा <strong>CRM</strong> टॅबवर प्रत्येक औषधापुढील <strong>📅 Phone Alarm (.ics)</strong> दाबून ते तुमच्या फोनच्या मूळ Calendar/Clock मध्ये सेव्ह करा.</li>
+          </ul>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+          <button id="wakeLockBtn2" class="btn btn-primary" onclick="toggleWakeLock()">☀️ Keep Screen On (बंद होऊ देऊ नका)</button>
+          <button class="btn btn-blue" onclick="requestNotifPermission()">🔔 Enable Notifications</button>
+        </div>
+        <div class="form-grid" style="margin-bottom:14px;">
+          <div>
+            <label>आवाज किती वेळा रिपीट करायचा?</label>
+            <select id="alarmRepeats" onchange="state.alarmSettings.repeats=Number(this.value);persist();">
+              <option value="4">4 वेळा</option>
+              <option value="5" selected>5 वेळा</option>
+              <option value="7">7 वेळा</option>
+            </select>
+          </div>
+          <div>
+            <label>बोलण्याचा वेग</label>
+            <select id="alarmRate" onchange="state.alarmSettings.rate=Number(this.value);persist();">
+              <option value="0.9">सावकाश व स्पष्ट</option>
+              <option value="1.0" selected>सामान्य (Normal)</option>
+              <option value="1.15">वेगवान</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn btn-red" onclick="triggerLoudVoiceAlarm('father','औषध','1 गोळी')">🔊 टेस्ट: बाबांचा अलार्म (5x)</button>
+          <button class="btn btn-orange" onclick="triggerLoudVoiceAlarm('mother','औषध','1 गोळी')">🔊 टेस्ट: आईचा अलार्म (5x)</button>
+          <button class="btn btn-outline" onclick="stopLoudAlarm()">⏹️ Stop</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCANNER -->
+    <section id="sec-scanner" class="section">
+      <div class="card">
+        <h2>📷 Smart OCR Scanner (फोटो / PDF → कॉलम व नोट्स)</h2>
+        <div class="form-grid" style="margin-bottom:12px;">
+          <div><label>Patient</label><select id="scPatient"><option value="father">Father (बाबा)</option><option value="mother">Mother (आई)</option></select></div>
+          <div><label>Category</label><select id="scCategory"><option>Lab Report</option><option>Prescription</option><option>Discharge Summary</option><option>Eye Care</option></select></div>
+          <div><label>OCR Language</label><select id="scLang"><option value="eng">English</option><option value="eng+mar">English + Marathi</option><option value="eng+hin">English + Hindi</option></select></div>
+        </div>
+        <div class="scan-box">
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+            <label class="btn btn-primary" style="margin:0;">📸 Take Photo<input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleScanFile(event)" /></label>
+            <label class="btn btn-blue" style="margin:0;">📁 Upload Photo / PDF<input type="file" accept="image/*,application/pdf" style="display:none;" onchange="handleScanFile(event)" /></label>
+          </div>
+          <p id="scanStatus" class="item-meta" style="margin-top:8px;">Select a photo or PDF.</p>
+          <img id="scanPreviewImg" alt="Preview" />
+        </div>
+        <textarea id="scannedText" placeholder="Extracted text will appear here..."></textarea>
+        <div class="form-grid" style="margin-top:10px;">
+          <div><label>HbA1c (%)</label><input id="colHbA1c" /></div>
+          <div><label>Fasting Sugar</label><input id="colFasting" /></div>
+          <div><label>PP Sugar</label><input id="colPP" /></div>
+          <div><label>Blood Pressure</label><input id="colBP" /></div>
+          <div><label>Hemoglobin</label><input id="colHb" /></div>
+          <div><label>Creatinine</label><input id="colCreat" /></div>
+          <div><label>Vitamin B12</label><input id="colB12" /></div>
+          <div><label>Vitamin D3</label><input id="colD3" /></div>
+          <div><label>Calcium</label><input id="colCalc" /></div>
+        </div>
+        <div class="form-grid" style="margin-top:10px;">
+          <div><label>Report Title</label><input id="scTitle" placeholder="Report name" /></div>
+          <div><label>Date</label><input id="scDate" type="date" /></div>
+        </div>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-green" onclick="saveScannedRecord()">💾 Save to Columns & Notes</button>
+          <button class="btn btn-indigo" onclick="downloadWordDoc()">📄 Word (.doc)</button>
+          <button class="btn btn-green" style="background:#15803d;" onclick="shareTextWhatsApp(document.getElementById('scannedText').value)">💬 WhatsApp</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TEST COLUMNS -->
+    <section id="sec-health" class="section">
+      <div class="card">
+        <h2>🧪 Add Test Result (HbA1c / Sugar / CBC)</h2>
+        <form onsubmit="saveHealthRecord(event)">
+          <div class="form-grid">
+            <div><label>Patient</label><select id="hPatient"><option value="father">Father</option><option value="mother">Mother</option></select></div>
+            <div><label>Test</label><select id="hTest"><option>HbA1c (%)</option><option>Fasting Sugar (mg/dL)</option><option>PP Sugar (mg/dL)</option><option>Blood Pressure</option><option>Hemoglobin (g/dL)</option><option>Creatinine (mg/dL)</option><option>Vitamin B12</option><option>Vitamin D3</option><option>Calcium</option></select></div>
+            <div><label>Value *</label><input id="hValue" required /></div>
+            <div><label>Date</label><input id="hDate" type="date" required /></div>
+          </div>
+          <button class="btn btn-primary" style="margin-top:10px;" type="submit">Save Result</button>
+        </form>
+      </div>
+      <div class="card"><div class="table-wrap" id="labColumnsTable"></div></div>
+    </section>
+
+    <!-- DOCS -->
+    <section id="sec-docs" class="section"><div class="card"><h2>📝 Saved Notes & Reports</h2><div id="savedDocsList"></div></div></section>
+
+    <!-- VITALS -->
+    <section id="sec-vitals" class="section">
+      <div class="grid grid-2">
+        <div class="card"><h2>❤️ BP Entry</h2><form onsubmit="saveBP(event)"><div class="form-grid"><div><label>Patient</label><select id="bpPatient"><option value="father">Father</option><option value="mother">Mother</option></select></div><div><label>Systolic</label><input id="bpSys" type="number" required /></div><div><label>Diastolic</label><input id="bpDia" type="number" required /></div><div><label>Date</label><input id="bpDate" type="date" required /></div></div><button class="btn btn-primary" style="margin-top:10px;" type="submit">Save BP</button></form></div>
+        <div class="card"><h2>🩸 Sugar Entry</h2><form onsubmit="saveSugar(event)"><div class="form-grid"><div><label>Patient</label><select id="sgPatient"><option value="father">Father</option><option value="mother">Mother</option></select></div><div><label>Type</label><select id="sgType"><option>Fasting</option><option>PP</option><option>HbA1c</option></select></div><div><label>Value</label><input id="sgValue" type="number" step="0.1" required /></div><div><label>Date</label><input id="sgDate" type="date" required /></div></div><button class="btn btn-blue" style="margin-top:10px;" type="submit">Save Sugar</button></form></div>
+      </div>
+      <div class="grid grid-2">
+        <div class="card"><h3>BP History</h3><div class="table-wrap" id="bpTable"></div></div>
+        <div class="card"><h3>Sugar History</h3><div class="table-wrap" id="sugarTable"></div></div>
+      </div>
+    </section>
+
+    <!-- PROFILES -->
+    <section id="sec-father" class="section"><div id="fatherProfileView"></div></section>
+    <section id="sec-mother" class="section"><div id="motherProfileView"></div></section>
+
+    <!-- REPORTS -->
+    <section id="sec-reports" class="section">
+      <div class="card">
+        <h2>📤 Share & Print Reports</h2>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="window.print()">🖨️ Print PDF</button>
+          <button class="btn btn-green" onclick="shareSummary('father','wa')">💬 WhatsApp: Father</button>
+          <button class="btn btn-green" onclick="shareSummary('mother','wa')">💬 WhatsApp: Mother</button>
+          <button class="btn btn-blue" onclick="shareSummary('father','native')">📤 Phone Share: Father</button>
+          <button class="btn btn-blue" onclick="shareSummary('mother','native')">📤 Phone Share: Mother</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- BACKUP -->
+    <section id="sec-backup" class="section">
+      <div class="card">
+        <h2>💾 Local Backup & Restore</h2>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="exportJSON()">⬇️ Export JSON</button>
+          <label class="btn btn-outline" style="margin:0;">⬆️ Import JSON<input type="file" accept=".json" style="display:none;" onchange="importJSON(event)" /></label>
+          <button class="btn btn-red" onclick="clearAllData()">🗑️ Erase All</button>
+        </div>
+        <p id="pwaStatus" class="item-meta" style="margin-top:10px;"></p>
+      </div>
+    </section>
+  </div>
+
+  <nav class="bottom-nav no-print">
+    <button class="bnav-btn active" onclick="showTab('dashboard')"><span class="ico">📊</span>CRM</button>
+    <button class="bnav-btn" onclick="showTab('medicines')"><span class="ico">💊</span>Meds</button>
+    <button class="bnav-btn" onclick="showTab('alarm')"><span class="ico">🔊</span>Alarm</button>
+    <button class="bnav-btn" onclick="showTab('scanner')"><span class="ico">📷</span>Scan</button>
+    <button class="bnav-btn" onclick="showTab('reports')"><span class="ico">📤</span>Share</button>
+  </nav>
+
+  <!-- LOUD ALARM MODAL -->
+  <div class="modal-backdrop" id="alarmModal">
+    <div class="modal-box">
+      <div style="font-size:50px;">🚨💊</div>
+      <h2 id="alarmTitle" style="color:var(--red);justify-content:center;">MEDICINE TIME!</h2>
+      <p id="alarmBody" style="font-size:17px;font-weight:700;margin:10px 0;"></p>
+      <p id="alarmRepeatBadge" class="badge bg-red" style="font-size:13px;padding:6px 12px;margin-bottom:14px;">Voice 1/5</p>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+        <button class="btn btn-green" style="font-size:16px;padding:12px 20px;" onclick="closeAlarm('TAKEN')">✅ TAKEN / STOP</button>
+        <button class="btn btn-orange" style="font-size:15px;padding:12px 16px;" onclick="closeAlarm('SKIP')">⏭️ SKIP</button>
+      </div>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'aai_baba_medicare_crm_v4';
+    const EMPTY_STATE = {
+      theme: 'light',
+      alarmSettings: { repeats: 5, rate: 1.0 },
+      profiles: {
+        father: { name: 'Father (बाबा)', age: '', blood: '', doctor: '', emergency: '' },
+        mother: { name: 'Mother (आई)', age: '', blood: '', doctor: '', emergency: '' }
+      },
+      medicines: [],
+      logs: {},
+      labColumns: [],
+      documents: [],
+      bp: [],
+      sugar: [],
+      firedAlarms: {}
+    };
+
+    let state = loadState();
+    let pendingTimes = ['08:00', '20:00']; // stored internally as 24h HH:MM, displayed as 12h IST AM/PM
+    let activeAlarmKey = null;
+    let alarmLoopTimer = null;
+    let alarmRemaining = 0;
+    let wakeLockObj = null;
+    let deferredPrompt = null;
+
+    function getISTDateObj() {
+      const now = new Date();
+      const istStr = now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' });
+      return new Date(istStr);
+    }
+    function getTodayISTKey() {
+      const d = getISTDateObj();
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    }
+    function format12Hr(hhmm) {
+      if (!hhmm || !hhmm.includes(':')) return hhmm;
+      let [h, m] = hhmm.split(':').map(Number);
+      const ap = h >= 12 ? 'PM' : 'AM';
+      h = h % 12 || 12;
+      return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')} ${ap}`;
+    }
+    function updateLiveClock() {
+      const d = getISTDateObj();
+      const hhmm = `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+      const sec = String(d.getSeconds()).padStart(2,'0');
+      const ap = d.getHours() >= 12 ? 'PM' : 'AM';
+      const h12 = d.getHours() % 12 || 12;
+      const el = document.getElementById('liveIstClock');
+      if (el) el.textContent = `${String(h12).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${sec} ${ap} IST`;
+      const tl = document.getElementById('todayLabel');
+      if (tl) tl.textContent = d.toLocaleDateString('en-IN', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+      checkScheduledAlarms(hhmm);
+    }
+    setInterval(updateLiveClock, 1000);
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('aai_baba_medicare_crm_v3');
+        if (!raw) return JSON.parse(JSON.stringify(EMPTY_STATE));
+        return Object.assign(JSON.parse(JSON.stringify(EMPTY_STATE)), JSON.parse(raw));
+      } catch { return JSON.parse(JSON.stringify(EMPTY_STATE)); }
+    }
+    function persist() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); renderAll(); }
+    function toast(msg) { const el = document.getElementById('toast'); el.textContent = msg; el.style.display = 'block'; setTimeout(()=>el.style.display='none', 3000); }
+    function toggleTheme() { state.theme = state.theme === 'dark' ? 'light' : 'dark'; document.body.classList.toggle('dark', state.theme === 'dark'); persist(); }
+    function showTab(id) {
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      const t = document.getElementById('sec-' + id); if (t) t.classList.add('active');
+      document.querySelectorAll('.tab-pill').forEach(b => b.classList.toggle('active', (b.getAttribute('onclick')||'').includes("'"+id+"'")));
+      document.querySelectorAll('.bnav-btn').forEach(b => b.classList.toggle('active', (b.getAttribute('onclick')||'').includes("'"+id+"'")));
+    }
+
+    // ========= 12-HOUR PICKER =========
+    function renderPendingTimes() {
+      const c = document.getElementById('selectedTimesContainer');
+      if (!c) return;
+      c.innerHTML = pendingTimes.map((t, i) => `<span class="time-chip">🕒 ${format12Hr(t)} <button type="button" onclick="pendingTimes.splice(${i},1);renderPendingTimes();">×</button></span>`).join('') || '<span class="item-meta">किमान एक वेळ जोडा.</span>';
+    }
+    function addSelected12HrTime() {
+      let h = Number(document.getElementById('tHour').value);
+      const m = document.getElementById('tMin').value;
+      const ap = document.getElementById('tAmPm').value;
+      if (ap === 'PM' && h < 12) h += 12;
+      if (ap === 'AM' && h === 12) h = 0;
+      const hhmm = `${String(h).padStart(2,'0')}:${m}`;
+      if (!pendingTimes.includes(hhmm)) pendingTimes.push(hhmm);
+      pendingTimes.sort();
+      renderPendingTimes();
+    }
+
+    // ========= WAKE LOCK (KEEP SCREEN ON) =========
+    async function toggleWakeLock() {
+      if (!('wakeLock' in navigator)) return toast('Keep Screen On तुमच्या ब्राउझरमध्ये उपलब्ध नाही. Display Settings मध्ये Screen Timeout वाढवा.');
+      try {
+        if (wakeLockObj) {
+          await wakeLockObj.release(); wakeLockObj = null;
+          toast('Keep Screen On बंद केले.');
+        } else {
+          wakeLockObj = await navigator.wakeLock.request('screen');
+          toast('☀️ स्क्रीन चालू राहील — अलार्म वेळेवर वाजेल!');
+          wakeLockObj.addEventListener('release', () => { wakeLockObj = null; });
+        }
+      } catch (err) { toast('Wake Lock error: ' + err.message); }
+    }
+
+    // ========= NATIVE PHONE / CALENDAR ALARM (.ICS EXPORT) =========
+    function downloadPhoneAlarmICS(medName, patient, hhmm, food) {
+      const [hh, mm] = hhmm.split(':').map(Number);
+      const d = getISTDateObj();
+      const y = d.getFullYear(), mo = String(d.getMonth()+1).padStart(2,'0'), da = String(d.getDate()).padStart(2,'0');
+      const dtStart = `${y}${mo}${da}T${String(hh).padStart(2,'0')}${String(mm).padStart(2,'0')}00`;
+      const endH = String(hh).padStart(2,'0'), endM = String(Math.min(mm+5, 59)).padStart(2,'0');
+      const dtEnd = `${y}${mo}${da}T${endH}${endM}00`;
+      const who = patient === 'mother' ? 'आई (Mother)' : 'बाबा (Father)';
+      const ics = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//AaiBabaMedicare//Alarm//EN',
+        'BEGIN:VEVENT',
+        `DTSTART;TZID=Asia/Kolkata:${dtStart}`,
+        `DTEND;TZID=Asia/Kolkata:${dtEnd}`,
+        'RRULE:FREQ=DAILY',
+        `SUMMARY:💊 ${who} औषध घ्या: ${medName}`,
+        `DESCRIPTION:${who} - ${medName} (${food}). Take your medicine, time is up!`,
+        'BEGIN:VALARM',
+        'TRIGGER:PT0M',
+        'ACTION:DISPLAY',
+        `DESCRIPTION:💊 ${who} औषध घ्या: ${medName}`,
+        'END:VALARM',
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+      a.download = `Alarm_${patient}_${medName.replace(/\s+/g,'_')}_${hhmm.replace(':','')}.ics`;
+      a.click();
+      toast('📅 डाउनलोड झालेली .ics फाईल उघडून Phone Calendar मध्ये Save करा — स्क्रीन बंद असली तरी रोज वाजेल!');
+    }
+
+    // ========= LOUD AI VOICE ALARM + 5X VIBRATION =========
+    function playSirenBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(880, ctx.currentTime);
+        o.frequency.linearRampToValueAtTime(1180, ctx.currentTime + 0.25);
+        g.gain.setValueAtTime(0.35, ctx.currentTime);
+        o.connect(g); g.connect(ctx.destination); o.start();
+        setTimeout(() => { o.stop(); ctx.close(); }, 450);
+      } catch {}
+    }
+    function speakLoud(text, lang, cb) {
+      if (!('speechSynthesis' in window)) { if (cb) setTimeout(cb, 1800); return; }
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = lang; u.volume = 1.0; u.rate = state.alarmSettings.rate || 1.0;
+      u.onend = () => cb && cb(); u.onerror = () => cb && cb();
+      window.speechSynthesis.speak(u);
+    }
+    function triggerLoudVoiceAlarm(patient, medName, dosage, slotKey = null) {
+      stopLoudAlarm();
+      activeAlarmKey = slotKey;
+      const isMother = patient === 'mother';
+      const mrText = isMother ? `आई, तुम्ही औषध घ्या, टाईम झाला आहे. ${medName}.` : `बाबा, तुमची औषध घ्या. ${medName}.`;
+      const enText = isMother ? `Aai, take your medicine, time is up!` : `Baba, take your medicine, time is up!`;
+      document.getElementById('alarmTitle').textContent = isMother ? 'आई, औषध घ्या!' : 'बाबा, औषध घ्या!';
+      document.getElementById('alarmBody').textContent = `${mrText}\n${enText} (${dosage||''})`;
+      document.getElementById('alarmModal').classList.add('open');
+
+      if ('Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker) {
+        navigator.serviceWorker.ready.then(reg => {
+          reg.showNotification(isMother ? '💊 आई, औषध घ्या!' : '💊 बाबा, औषध घ्या!', {
+            body: `${medName} (${dosage||''}) — Take your medicine, time is up!`,
+            vibrate: [500, 200, 500, 200, 500],
+            requireInteraction: true
+          });
+        }).catch(()=>{});
+      }
+
+      const total = state.alarmSettings.repeats || 5;
+      alarmRemaining = total;
+      function cycle() {
+        if (alarmRemaining <= 0) return;
+        document.getElementById('alarmRepeatBadge').textContent = `Voice Repeat ${total - alarmRemaining + 1} / ${total} • Vibrating 5x`;
+        playSirenBeep();
+        if (navigator.vibrate) navigator.vibrate([500,200,500,200,500,200,500,200,500]);
+        try { window.speechSynthesis.cancel(); } catch {}
+        speakLoud(mrText, 'mr-IN', () => speakLoud(enText, 'en-IN', () => {
+          alarmRemaining--;
+          if (alarmRemaining > 0) alarmLoopTimer = setTimeout(cycle, 1100);
+        }));
+      }
+      cycle();
+    }
+    function stopLoudAlarm() {
+      if (alarmLoopTimer) { clearTimeout(alarmLoopTimer); alarmLoopTimer = null; }
+      alarmRemaining = 0;
+      try { window.speechSynthesis.cancel(); } catch {}
+      if (navigator.vibrate) navigator.vibrate(0);
+    }
+    function closeAlarm(action) {
+      stopLoudAlarm();
+      document.getElementById('alarmModal').classList.remove('open');
+      if (action === 'TAKEN' && activeAlarmKey) markDose(activeAlarmKey, 'TAKEN');
+      else if (action === 'SKIP' && activeAlarmKey) markDose(activeAlarmKey, 'SKIP');
+      activeAlarmKey = null;
+    }
+    function checkScheduledAlarms(hhmm) {
+      const todayKey = getTodayISTKey();
+      state.medicines.filter(m => m.status === 'Active').forEach(m => {
+        m.times.forEach(t => {
+          if (t.trim() === hhmm) {
+            const key = `${todayKey}_${m.id}_${hhmm}`;
+            if (!state.firedAlarms[key] && (!state.logs[key] || state.logs[key].status === 'PENDING')) {
+              state.firedAlarms[key] = true;
+              triggerLoudVoiceAlarm(m.patient, m.name, m.dosage, key);
+            }
+          }
+        });
+      });
+    }
+
+    // ========= RENDER =========
+    function getDoseSlotsForToday() {
+      const todayKey = getTodayISTKey();
+      const slots = [];
+      state.medicines.filter(m => m.status === 'Active').forEach(m => {
+        m.times.forEach(t => {
+          const key = `${todayKey}_${m.id}_${t.trim()}`;
+          slots.push({ key, med: m, time: t.trim(), status: state.logs[key]?.status || 'PENDING' });
+        });
+      });
+      return slots.sort((a, b) => a.time.localeCompare(b.time));
+    }
+    function markDose(key, status) {
+      state.logs[key] = { status, time: format12Hr(`${String(getISTDateObj().getHours()).padStart(2,'0')}:${String(getISTDateObj().getMinutes()).padStart(2,'0')}`) };
+      persist(); toast(`Updated: ${status}`);
+    }
+    function renderAll() {
+      renderPendingTimes();
+      const slots = getDoseSlotsForToday();
+      const taken = slots.filter(s => s.status === 'TAKEN').length;
+
+      document.getElementById('crmKpiRow').innerHTML = `
+        <div class="kpi-card"><div class="kpi-val">${state.medicines.length}</div><div class="kpi-lbl">Active Meds</div></div>
+        <div class="kpi-card green"><div class="kpi-val">${taken}/${slots.length}</div><div class="kpi-lbl">Taken Today</div></div>
+        <div class="kpi-card blue"><div class="kpi-val">${state.labColumns.length}</div><div class="kpi-lbl">Lab Entries</div></div>
+        <div class="kpi-card orange"><div class="kpi-val">${state.documents.length}</div><div class="kpi-lbl">Notes/Docs</div></div>
+      `;
+
+      document.getElementById('dashboardParentCards').innerHTML = ['father','mother'].map(pid => {
+        const p = state.profiles[pid];
+        const pSlots = slots.filter(s => s.med.patient === pid);
+        const pTaken = pSlots.filter(s => s.status === 'TAKEN').length;
+        const pct = pSlots.length ? Math.round((pTaken / pSlots.length)*100) : 0;
+        const lastHbA1c = state.labColumns.find(l => l.patient === pid && l.test.toLowerCase().includes('hba1c'));
+        const lastBP = state.bp.filter(x => x.patient === pid).slice(-1)[0];
+        return `<div class="card">
+          <h2>${pid==='father'?'👨':'👩'} ${p.name}</h2>
+          <div class="grid grid-4">
+            <div class="stat-box"><div class="stat-num c-blue">${pSlots.length}</div><div class="stat-lbl">Today</div></div>
+            <div class="stat-box"><div class="stat-num c-green">${pTaken}</div><div class="stat-lbl">Taken</div></div>
+            <div class="stat-box"><div class="stat-num c-orange">${lastHbA1c?lastHbA1c.value:'-'}</div><div class="stat-lbl">HbA1c</div></div>
+            <div class="stat-box"><div class="stat-num c-red">${lastBP?`${lastBP.sys}/${lastBP.dia}`:'-'}</div><div class="stat-lbl">BP</div></div>
+          </div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+        </div>`;
+      }).join('');
+
+      document.getElementById('todayTimeline').innerHTML = slots.length ? slots.map(s => `
+        <div class="item-row">
+          <div>
+            <strong>🕒 ${format12Hr(s.time)} — ${s.med.name}</strong>
+            <span class="badge ${s.status==='TAKEN'?'bg-green':s.status==='SKIP'?'bg-grey':'bg-orange'}">${s.status}</span>
+            <div class="item-meta">${s.med.patient==='mother'?'आई (Mother)':'बाबा (Father)'} • ${s.med.dosage} • ${s.med.food}</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-indigo btn-sm" onclick="downloadPhoneAlarmICS('${s.med.name}','${s.med.patient}','${s.time}','${s.med.food}')">📅 Phone Alarm (.ics)</button>
+            <button class="btn btn-red btn-sm" onclick="triggerLoudVoiceAlarm('${s.med.patient}','${s.med.name}','${s.med.dosage}','${s.key}')">🔊 Alarm</button>
+            <button class="btn btn-green btn-sm" onclick="markDose('${s.key}','TAKEN')">✅ Taken</button>
+          </div>
+        </div>`).join('') : '<p class="item-meta">अजून औषधे जोडलेली नाहीत. <strong>Medicines (12-Hr)</strong> टॅबमधून औषध जोडा.</p>';
+
+      document.getElementById('monthlyPlannerTable').innerHTML = state.medicines.length ? `
+        <table><thead><tr><th>Patient</th><th>Medicine</th><th>Times (12-Hr IST)</th><th>Stock</th><th>Action</th></tr></thead>
+        <tbody>${state.medicines.map(m => `<tr>
+          <td>${m.patient==='mother'?'आई':'बाबा'}</td>
+          <td><strong>${m.name}</strong><br><span class="item-meta">${m.dosage} • ${m.food}</span></td>
+          <td>${m.times.map(t => `<span class="badge bg-teal" style="margin:2px;">${format12Hr(t)}</span>`).join(' ')}</td>
+          <td>${m.stock}</td>
+          <td>
+            <button class="btn btn-indigo btn-sm" onclick="downloadPhoneAlarmICS('${m.name}','${m.patient}','${m.times[0]}','${m.food}')">📅 .ics</button>
+            <button class="btn btn-red btn-sm" onclick="state.medicines=state.medicines.filter(x=>x.id!=='${m.id}');persist();">🗑️</button>
+          </td>
+        </tr>`).join('')}</tbody></table>` : '<p class="item-meta">No medicines yet.</p>';
+
+      document.getElementById('labColumnsTable').innerHTML = state.labColumns.length ? `<table><thead><tr><th>Date</th><th>Patient</th><th>Test</th><th>Value</th></tr></thead><tbody>${state.labColumns.map(l => `<tr><td>${l.date}</td><td>${l.patient}</td><td><strong>${l.test}</strong></td><td><span class="badge bg-indigo">${l.value}</span></td></tr>`).join('')}</tbody></table>` : '<p class="item-meta">No lab results yet.</p>';
+      document.getElementById('savedDocsList').innerHTML = state.documents.length ? state.documents.map(d => `<div class="item-row" style="display:block;"><strong>📄 ${d.title} (${d.patient} • ${d.date})</strong><pre style="white-space:pre-wrap;font-family:inherit;margin:8px 0;">${d.text}</pre><button class="btn btn-green btn-sm" onclick="shareTextWhatsApp(decodeURIComponent('${encodeURIComponent(d.title+'\n'+d.text)}'))">💬 WhatsApp</button></div>`).join('') : '<p class="item-meta">No saved docs yet.</p>';
+      document.getElementById('bpTable').innerHTML = state.bp.length ? `<table><thead><tr><th>Date</th><th>Patient</th><th>BP</th></tr></thead><tbody>${state.bp.map(b => `<tr><td>${b.date}</td><td>${b.patient}</td><td><strong>${b.sys}/${b.dia}</strong></td></tr>`).join('')}</tbody></table>` : '<p class="item-meta">No BP readings.</p>';
+      document.getElementById('sugarTable').innerHTML = state.sugar.length ? `<table><thead><tr><th>Date</th><th>Patient</th><th>Type</th><th>Value</th></tr></thead><tbody>${state.sugar.map(s => `<tr><td>${s.date}</td><td>${s.patient}</td><td>${s.type}</td><td><strong>${s.value}</strong></td></tr>`).join('')}</tbody></table>` : '<p class="item-meta">No Sugar readings.</p>';
+
+      ['father','mother'].forEach(pid => {
+        const p = state.profiles[pid];
+        document.getElementById(pid+'ProfileView').innerHTML = `<div class="card"><h2>${pid==='father'?'👨 Father':'👩 Mother'} Profile</h2><div class="form-grid"><div><label>Name</label><input value="${p.name}" onchange="state.profiles['${pid}'].name=this.value;persist();" /></div><div><label>Age</label><input value="${p.age}" onchange="state.profiles['${pid}'].age=this.value;persist();" /></div><div><label>Blood Group</label><input value="${p.blood}" onchange="state.profiles['${pid}'].blood=this.value;persist();" /></div><div><label>Doctor</label><input value="${p.doctor}" onchange="state.profiles['${pid}'].doctor=this.value;persist();" /></div></div></div>`;
+      });
+    }
+
+    function saveMedicine(e) {
+      e.preventDefault();
+      if (!pendingTimes.length) return toast('किमान एक वेळ निवडा!');
+      state.medicines.push({
+        id: 'm_' + Date.now(), patient: document.getElementById('mPatient').value,
+        name: document.getElementById('mName').value.trim(), category: document.getElementById('mCategory').value,
+        dosage: document.getElementById('mDosage').value.trim(), times: [...pendingTimes],
+        food: document.getElementById('mFood').value, stock: Number(document.getElementById('mStock').value)||0, status: 'Active'
+      });
+      persist(); e.target.reset(); pendingTimes = ['08:00','20:00']; renderPendingTimes(); toast('औषध सेव्ह झाले!');
+    }
+    function saveHealthRecord(e) {
+      e.preventDefault();
+      state.labColumns.unshift({ id: 'l_'+Date.now(), patient: document.getElementById('hPatient').value, test: document.getElementById('hTest').value, value: document.getElementById('hValue').value, date: document.getElementById('hDate').value });
+      persist(); e.target.reset(); toast('Test saved!');
+    }
+    function saveBP(e) {
+      e.preventDefault();
+      state.bp.push({ id:'bp_'+Date.now(), patient: document.getElementById('bpPatient').value, sys: document.getElementById('bpSys').value, dia: document.getElementById('bpDia').value, date: document.getElementById('bpDate').value });
+      persist(); e.target.reset(); toast('BP saved!');
+    }
+    function saveSugar(e) {
+      e.preventDefault();
+      state.sugar.push({ id:'sg_'+Date.now(), patient: document.getElementById('sgPatient').value, type: document.getElementById('sgType').value, value: document.getElementById('sgValue').value, date: document.getElementById('sgDate').value });
+      persist(); e.target.reset(); toast('Sugar saved!');
+    }
+
+    // OCR
+    async function handleScanFile(event) {
+      const file = event.target.files[0]; if (!file) return;
+      const st = document.getElementById('scanStatus');
+      document.getElementById('scTitle').value = file.name.replace(/\.[^/.]+$/, '');
+      if (file.type === 'application/pdf') {
+        st.textContent = 'Reading PDF...';
+        try {
+          pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+          let txt = '';
+          for (let i=1; i<=pdf.numPages; i++) {
+            const p = await pdf.getPage(i); const c = await p.getTextContent();
+            txt += c.items.map(it=>it.str).join(' ') + '\n';
+          }
+          document.getElementById('scannedText').value = txt.trim();
+          st.textContent = '✅ PDF extracted!';
+        } catch (err) { st.textContent = '⚠️ ' + err.message; }
+      } else {
+        document.getElementById('scanPreviewImg').src = URL.createObjectURL(file);
+        document.getElementById('scanPreviewImg').style.display = 'inline-block';
+        st.textContent = 'Scanning photo...';
+        try {
+          const r = await Tesseract.recognize(file, document.getElementById('scLang').value);
+          document.getElementById('scannedText').value = r.data.text.trim();
+          st.textContent = '✅ Photo scanned!';
+        } catch (err) { st.textContent = '⚠️ ' + err.message; }
+      }
+    }
+    function saveScannedRecord() {
+      const patient = document.getElementById('scPatient').value;
+      const date = document.getElementById('scDate').value || getTodayISTKey();
+      const title = document.getElementById('scTitle').value.trim() || 'Scanned Report';
+      const text = document.getElementById('scannedText').value.trim();
+      if (text) state.documents.unshift({ id:'doc_'+Date.now(), patient, date, title, text });
+      [['colHbA1c','HbA1c (%)'],['colFasting','Fasting Sugar'],['colPP','PP Sugar'],['colBP','Blood Pressure'],['colHb','Hemoglobin'],['colCreat','Creatinine'],['colB12','Vitamin B12'],['colD3','Vitamin D3'],['colCalc','Calcium']].forEach(([id,lbl])=>{
+        const v = document.getElementById(id).value.trim();
+        if (v) { state.labColumns.unshift({ id:'l_'+Date.now()+id, patient, test: lbl, value: v, date }); document.getElementById(id).value=''; }
+      });
+      persist(); toast('Saved!'); showTab('docs');
+    }
+    function downloadWordDoc() {
+      const title = document.getElementById('scTitle').value.trim() || 'Report';
+      const body = document.getElementById('scannedText').value.trim();
+      const blob = new Blob(['\ufeff', `<html><body><h2>${title}</h2><pre>${body}</pre></body></html>`], { type: 'application/msword' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = title+'.doc'; a.click();
+    }
+    function shareTextWhatsApp(text) { window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank'); }
+    async function shareSummary(pid, mode) {
+      const meds = state.medicines.filter(m=>m.patient===pid);
+      const txt = `*AAI-BABA MEDICARE — ${pid==='mother'?'आई':'बाबा'}*\n` + meds.map(m=>`• ${m.name} (${m.dosage}) — ${m.times.map(format12Hr).join(', ')}`).join('\n');
+      if (mode==='native' && navigator.share) { try { await navigator.share({ text: txt }); return; } catch {} }
+      shareTextWhatsApp(txt);
+    }
+    function exportJSON() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'})); a.download = 'aai-baba-v4-backup.json'; a.click(); }
+    function importJSON(e) { const f = e.target.files[0]; if(!f)return; const r=new FileReader(); r.onload=()=>{state=JSON.parse(r.result);persist();toast('Restored!');}; r.readAsText(f); }
+    function clearAllData() { if(!confirm('Erase all?'))return; localStorage.removeItem(STORAGE_KEY); state=JSON.parse(JSON.stringify(EMPTY_STATE)); persist(); }
+    function requestNotifPermission() { if('Notification' in window) Notification.requestPermission().then(p=>toast('Notifications: '+p)); }
+    window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; document.getElementById('installBtn').style.display='inline-block'; });
+    function installPWA() { if(deferredPrompt){ deferredPrompt.prompt(); } else { toast('Chrome menu (⋮) → Install app.'); } }
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('./service-worker.js').then(()=>{ const el=document.getElementById('pwaStatus'); if(el) el.textContent='✅ v4 Active & Ready.'; });
+    }
+    ['scDate','hDate','bpDate','sgDate'].forEach(id=>{const el=document.getElementById(id); if(el) el.value=getTodayISTKey();});
+    if (state.theme==='dark') document.body.classList.add('dark');
+    updateLiveClock();
+    renderAll();
+  </script>
+</body>
+</html>
